@@ -1,0 +1,234 @@
+<!DOCTYPE html><html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASM PARFUMS</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{font-family:Poppins,Arial;margin:0;background:#f4f4f4;color:#111}
+header{background:#000;color:#fff;text-align:center;padding:20px}
+header img{height:70px;margin-bottom:10px}
+.container{padding:15px;max-width:1100px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px}
+.card{background:#fff;border-radius:12px;padding:15px;box-shadow:0 4px 12px rgba(0,0,0,.08);text-align:center}
+.card h4{margin:10px 0}
+button{background:#000;color:#fff;border:none;padding:10px 14px;border-radius:8px;margin:5px;cursor:pointer;font-weight:600}
+button:hover{opacity:.85}
+.cartBtn{position:fixed;bottom:20px;right:20px;background:#000;color:#fff;padding:14px 18px;border-radius:30px;font-weight:600}
+.checkout{background:#fff;padding:20px;border-radius:12px;margin-top:30px;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+input,select{width:100%;padding:10px;margin-top:6px;margin-bottom:14px;border-radius:6px;border:1px solid #ccc}
+.admin{background:#fff;padding:20px;border-radius:12px;margin-top:40px}
+.badge{background:#000;color:#fff;padding:4px 8px;border-radius:6px;font-size:12px}
+</style>
+</head>
+<body><header>
+<img src="logo.png">
+<h1>ASM PARFUMS</h1>
+<p>Perfumes de diseñador • nicho • árabes</p>
+</header><div class="container"><h2>Catálogo</h2>
+<div class="grid" id="products"></div><div class="checkout">
+<h2>Carrito</h2>
+<ul id="cartItems"></ul>
+<p id="total"></p><h3>Datos de compra</h3>
+<input id="name" placeholder="Nombre completo">
+<input id="phone" placeholder="Teléfono">
+<input id="city" placeholder="Ciudad"><select id="payment" onchange="toggleTransfer()">
+<option value="stripe">Tarjeta (Stripe)</option>
+<option value="transfer">Transferencia bancaria</option>
+<option value="cash">Efectivo (solo Caaguazú)</option>
+<option value="whatsapp">Comprar por WhatsApp</option>
+</select><div id="transferProof" style="display:none">
+<label>Subir comprobante</label>
+<input type="file" id="proof">
+</div><button onclick="checkout()">Finalizar compra</button>
+
+</div><div class="admin">
+<h2>Panel Admin</h2>
+<div id="loginBox">
+<input id="adminUser" placeholder="Usuario">
+<input id="adminPass" type="password" placeholder="Contraseña">
+<button onclick="login()">Entrar</button>
+</div><div id="panel" style="display:none">
+<h3>Pedidos</h3>
+<ul id="orders"></ul>
+</div>
+</div></div><div class="cartBtn">🛒 <span id="cartCount">0</span></div><script>
+
+const products=[
+{name:"Al Haramain Amber Oud Aqua Dubai",p10:70000,p5:40000},
+{name:"Hawas Malibu",p10:60000,p5:35000},
+{name:"Hawas Ice",p10:60000,p5:35000},
+{name:"Hawas Verde",p10:60000,p5:35000},
+{name:"Qaed Al Fursan",p10:45000,p5:25000}
+]
+
+let cart=[]
+let orders=[]
+
+function renderProducts(){
+const el=document.getElementById("products")
+el.innerHTML=""
+
+products.forEach((p,i)=>{
+
+el.innerHTML+=`
+<div class="card">
+<h4>${p.name}</h4>
+<p>5ml <span class="badge">${p.p5.toLocaleString()} Gs</span></p>
+<p>10ml <span class="badge">${p.p10.toLocaleString()} Gs</span></p>
+<button onclick="addCart(${i},5)">Agregar 5ml</button>
+<button onclick="addCart(${i},10)">Agregar 10ml</button>
+</div>
+`
+
+})
+}
+
+function addCart(i,size){
+
+let price=size==5?products[i].p5:products[i].p10
+
+cart.push({
+name:products[i].name,
+size:size,
+price:price
+})
+
+updateCart()
+
+}
+
+function updateCart(){
+
+let list=document.getElementById("cartItems")
+list.innerHTML=""
+
+let subtotal=0
+
+cart.forEach(p=>{
+list.innerHTML+=`<li>${p.name} ${p.size}ml - ${p.price.toLocaleString()} Gs</li>`
+subtotal+=p.price
+})
+
+let shipping=30000
+
+if(subtotal>=160000)shipping=0
+
+let total=subtotal+shipping
+
+ document.getElementById("total").innerText=`Subtotal: ${subtotal.toLocaleString()} Gs | Envío: ${shipping.toLocaleString()} Gs | Total: ${total.toLocaleString()} Gs`
+
+ document.getElementById("cartCount").innerText=cart.length
+
+}
+
+function toggleTransfer(){
+
+let method=document.getElementById("payment").value
+
+if(method=="transfer"){
+ document.getElementById("transferProof").style.display="block"
+}else{
+ document.getElementById("transferProof").style.display="none"
+}
+
+}
+
+function checkout(){
+
+let name=document.getElementById("name").value
+let city=document.getElementById("city").value
+let phone=document.getElementById("phone").value
+let pay=document.getElementById("payment").value
+
+if(cart.length==0){
+alert("Tu carrito está vacío")
+return
+}
+
+if(pay=="cash" && city.toLowerCase()!="caaguazu"){
+alert("El pago en efectivo solo está disponible en Caaguazú")
+return
+}
+
+let order={
+name:name,
+city:city,
+phone:phone,
+cart:[...cart],
+payment:pay,
+status:"pendiente"
+}
+
+orders.push(order)
+
+if(pay=="whatsapp"){
+
+let msg="Pedido ASM PARFUMS:%0A"
+
+cart.forEach(p=>{
+msg+=`${p.name} ${p.size}ml - ${p.price} Gs%0A`
+})
+
+window.open(`https://wa.me/595983230150?text=${msg}`)
+
+}
+
+if(pay=="stripe"){
+alert("Aquí se conecta Stripe para pago con tarjeta")
+}
+
+if(pay=="transfer"){
+alert("Tu pedido fue registrado. El admin verificará el comprobante.")
+}
+
+alert("Pedido creado correctamente")
+
+cart=[]
+updateCart()
+renderOrders()
+
+}
+
+function login(){
+
+let user=document.getElementById("adminUser").value
+let pass=document.getElementById("adminPass").value
+
+if(user=="admin" && pass=="asm2025"){
+
+ document.getElementById("loginBox").style.display="none"
+ document.getElementById("panel").style.display="block"
+
+ renderOrders()
+
+}else{
+alert("Credenciales incorrectas")
+}
+
+}
+
+function renderOrders(){
+
+let list=document.getElementById("orders")
+list.innerHTML=""
+
+orders.forEach(o=>{
+
+let items=""
+
+o.cart.forEach(p=>{
+items+=`${p.name} ${p.size}ml / `
+})
+
+list.innerHTML+=`<li><b>${o.name}</b> - ${o.city} - ${o.payment} - ${o.status}<br>${items}</li>`
+
+})
+
+}
+
+renderProducts()
+
+</script></body>
+</html>
